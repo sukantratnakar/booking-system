@@ -1,0 +1,127 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// Programs/Services offered
+model Program {
+  id          String    @id @default(uuid())
+  name        String
+  description String?
+  duration    Int       // in minutes
+  price       Float     // 0 for free consultations
+  currency    String    @default("CAD")
+  isActive    Boolean   @default(true)
+  isPaid      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  bookings    Booking[]
+}
+
+// Recurring weekly availability
+model Availability {
+  id        String   @id @default(uuid())
+  dayOfWeek Int      // 0 = Sunday, 1 = Monday, etc.
+  startTime String   // "10:00" format
+  endTime   String   // "15:30" format
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Blocked dates/times (travel, holidays, etc.)
+model BlockedTime {
+  id        String   @id @default(uuid())
+  startDate DateTime
+  endDate   DateTime
+  reason    String?
+  allDay    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Client bookings
+model Booking {
+  id              String    @id @default(uuid())
+  programId       String
+  program         Program   @relation(fields: [programId], references: [id])
+  
+  // Client info
+  clientName      String
+  clientEmail     String
+  clientPhone     String?
+  clientTimezone  String    @default("America/Regina")
+  
+  // Meeting details
+  scheduledAt     DateTime  // stored in UTC
+  duration        Int       // in minutes
+  location        String    // "google_meet", "zoho", "studio", "client_location"
+  locationDetails String?   // for client-suggested locations
+  agenda          String?
+  
+  // Payment (for paid sessions)
+  amount          Float     @default(0)
+  currency        String    @default("CAD")
+  paymentStatus   String    @default("none") // "none", "pending", "completed", "failed"
+  stripePaymentId String?
+  
+  // Reminder preferences
+  reminderEmail   Boolean   @default(true)
+  reminderSms     Boolean   @default(false)
+  reminderTelegram Boolean  @default(false)
+  reminderWhatsapp Boolean  @default(false)
+  telegramChatId  String?
+  whatsappNumber  String?
+  
+  // Status
+  status          String    @default("confirmed") // "pending", "confirmed", "cancelled", "completed"
+  cancelledAt     DateTime?
+  cancelReason    String?
+  
+  // Meeting links (auto-generated)
+  meetingLink     String?
+  
+  // Timestamps
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  
+  // Track reminders sent
+  remindersSent   Reminder[]
+}
+
+// Track sent reminders
+model Reminder {
+  id        String   @id @default(uuid())
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId], references: [id])
+  channel   String   // "email", "telegram", "whatsapp", "sms"
+  sentAt    DateTime @default(now())
+  success   Boolean  @default(true)
+  error     String?
+}
+
+// Admin settings
+model Settings {
+  id                    String   @id @default("main")
+  businessName          String   @default("Sukant Ratnakar")
+  businessEmail         String   @default("")
+  businessPhone         String   @default("")
+  timezone              String   @default("America/Regina")
+  maxBookingsPerDay     Int      @default(3)
+  minAdvanceHours       Int      @default(6)
+  maxAdvanceDays        Int      @default(60)
+  bufferMinutes         Int      @default(60)
+  defaultReminderMinutes Int     @default(30)
+  studioAddress         String   @default("1012 Willowgrove Crescent, Saskatoon, Canada, SK S7W0H7")
+  stripeSecretKey       String?
+  stripePublishableKey  String?
+  telegramBotToken      String?
+  emailFromAddress      String?
+  emailApiKey           String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
